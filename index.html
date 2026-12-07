@@ -27,6 +27,8 @@
   .hidden{display:none!important}
   button.linkbtn{background:none;border:none;color:#aaa;text-decoration:underline;font-size:15px;cursor:pointer;padding:4px}
   #sendMsg{font-size:17px;color:#cfe8c6;text-align:center;max-width:560px}
+  .commentbox{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .done{font-size:24px;font-weight:700;color:#7fd36b;background:#132a10;border:2px solid #7fd36b;border-radius:14px;padding:14px 24px;text-align:center;max-width:560px}
   .overlay{overflow-y:auto;padding:16px;box-sizing:border-box}
   .happyrat{width:170px;height:auto;animation:hop 1.4s ease-in-out infinite}
   @keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
@@ -53,7 +55,7 @@
 
 <div id="ovStart" class="overlay">
   <div class="row"><div class="coin"></div></div>
-  <div class="msg">Accumulate coins</div>
+  <div class="msg">Get as many coins as possible</div>
   <input id="pname" placeholder="Your name" autocomplete="off" maxlength="40">
   <button class="big" id="btnStart" disabled>▶</button>
 </div>
@@ -78,9 +80,12 @@
   <div class="thanks">Thank you for playing!</div>
   <div class="row"><div class="coin"></div><span id="endN">0</span></div>
   <div id="sendMsg"></div>
-  <div class="small">What do you think was happening? (optional)</div>
-  <textarea id="answer"></textarea>
-  <button class="big hidden" id="btnSend">Send</button>
+  <div id="commentBox" class="commentbox">
+    <div class="small">What do you think was happening? (optional)</div>
+    <textarea id="answer"></textarea>
+    <button class="big hidden" id="btnSend" disabled>Send comment</button>
+  </div>
+  <div id="commentDone" class="done hidden">✓ Thank you! Your comment has been sent.</div>
   <button class="big" id="btnDownload">Save my results</button>
   <div class="small" id="savedMsg"></div>
 </div>
@@ -92,7 +97,7 @@
 
 <script>
 /* =====================================================================
-   PROSOCIAL TASK GAME  –  v10  (Pagan Lab, Nuria's cohort design)
+   PROSOCIAL TASK GAME  –  v11  (Pagan Lab, Nuria's cohort design)
    All the numbers you may want to change are in CFG below.
    Times are in seconds unless the name ends in "Ms".
    ===================================================================== */
@@ -647,7 +652,7 @@ function sendResults(){
       free_choice_coins:tot.free_choice_coins, free_choice_coins_max:tot.free_choice_coins_max,
       free_choice_pBR: nF ? +(nBR/nF).toFixed(2) : '', duration_s:tot.duration_s, play_time_s:tot.play_time_s,
       mapping:MAP, first_side:sideA, device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone/tablet' : 'computer',
-      game_version:'v10' };
+      game_version:'v11' };
     const payload = { type:'results', player,
       sessions: sessionSummaries.map(r=>({game_id:GAME_ID, ...r})),
       events: events.map(r=>({game_id:GAME_ID, ...r})) };
@@ -661,17 +666,36 @@ function sendResults(){
   })();
   return sending;
 }
+// Comment: the button is active only when something is typed; after sending, a clear confirmation replaces the box.
+let answerSent = false;
+$('answer').addEventListener('input',()=>{ $('btnSend').disabled = !$('answer').value.trim() || answerSent; });
 $('btnSend').onclick = async ()=>{
   const ans = $('answer').value.trim();
-  if(ans && !answerLogged){ log('participant','answer','','',ans); answerLogged=true; }
-  $('btnSend').disabled = true;
+  if(!ans) return;
+  if(!answerLogged){ log('participant','answer','','',ans); answerLogged=true; }
+  $('btnSend').disabled = true; $('btnSend').textContent = 'Sending…';
   const ok = await sendResults();
-  if(!ok){ $('btnSend').disabled=false; return; }
-  if(ans){
-    try{ await postJSON({type:'answer', game_id:GAME_ID, answer:ans}); $('sendMsg').textContent='✓ Your results and your answer have been sent. Thank you!'; }
-    catch(e){ $('sendMsg').textContent='Your answer could not be sent. Please press "Save a copy of my results".'; $('btnSend').disabled=false; }
-  } else { $('sendMsg').textContent='✓ Your results have been sent. Thank you!'; }
+  if(ok){
+    try{
+      await postJSON({type:'answer', game_id:GAME_ID, answer:ans});
+      answerSent = true;
+      $('commentBox').classList.add('hidden'); $('commentDone').classList.remove('hidden');
+      $('sendMsg').textContent = '✓ Your results have been sent.';
+      return;
+    }catch(e){}
+  }
+  $('btnSend').disabled = false; $('btnSend').textContent = 'Send comment';
+  $('sendMsg').textContent = 'Your comment could not be sent (no internet?). Please try again, or press "Save a copy of my results".';
 };
+// Backup: if a comment was typed but not sent and the page is closed/hidden, send it in the background.
+function sendCommentOnLeave(){
+  const ans = $('answer').value.trim();
+  if(!CFG.resultsURL || answerSent || !resultsSent || !ans || !navigator.sendBeacon) return;
+  const ok = navigator.sendBeacon(CFG.resultsURL, new Blob([JSON.stringify({type:'answer', game_id:GAME_ID, answer:ans})], {type:'text/plain;charset=utf-8'}));
+  if(ok) answerSent = true;
+}
+window.addEventListener('pagehide', sendCommentOnLeave);
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='hidden') sendCommentOnLeave(); });
 let PNAME='';
 $('pname').addEventListener('input',()=>{ $('btnStart').disabled = !$('pname').value.trim(); });
 $('pname').addEventListener('keydown',e=>{ if(e.key==='Enter' && $('pname').value.trim()) $('btnStart').click(); });
