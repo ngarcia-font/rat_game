@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Coins</title>
+<style>
+  html,body{margin:0;height:100%;background:#0d0d0f;color:#eee;font-family:system-ui,-apple-system,Segoe UI,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+  #wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{width:min(100vw,calc(100vh*1000/620));height:auto;display:block;touch-action:manipulation}
+  #coinbox{position:absolute;top:18px;right:40px;font-size:38px;font-weight:700;display:flex;align-items:center;gap:12px;z-index:3;transform-origin:center}
+  #coinbox .coin{width:38px;height:38px}
+  #coinbox.bump{animation:bump .45s ease-out}
+  @keyframes bump{0%{transform:scale(1)}35%{transform:scale(1.45);color:#ffd84a;filter:drop-shadow(0 0 10px #ffd84a)}100%{transform:scale(1)}}
+  .coin{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff3a8,#f5b301 55%,#b07d00);box-shadow:0 0 0 2px #7a5600 inset}
+  .overlay{position:absolute;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;z-index:6}
+  .overlay .row{display:flex;align-items:center;gap:14px;font-size:40px;font-weight:600}
+  .overlay .coin{width:44px;height:44px}
+  .msg{font-size:34px;letter-spacing:.5px}
+  button.big{font-size:30px;padding:14px 40px;border-radius:14px;border:none;background:#ffd84a;color:#111;cursor:pointer;font-weight:700}
+  #pname{font-size:24px;padding:10px 16px;width:min(360px,80vw);text-align:center;background:#1a1a1d;color:#eee;border:1px solid #555;border-radius:10px}
+  button.big:disabled{opacity:.35;cursor:default}
+  textarea{width:min(560px,80vw);height:120px;font-size:16px;background:#1a1a1d;color:#eee;border:1px solid #444;border-radius:8px;padding:10px}
+  .small{font-size:15px;color:#aaa}
+  #exp{position:absolute;left:8px;top:8px;background:rgba(0,0,0,.85);border:1px solid #555;border-radius:6px;padding:8px 10px;font:12px/1.4 ui-monospace,Menlo,monospace;z-index:10;max-width:380px;display:none;white-space:pre-wrap}
+  #exp button{font-size:12px;margin:4px 4px 0 0}
+  .hidden{display:none!important}
+  button.linkbtn{background:none;border:none;color:#aaa;text-decoration:underline;font-size:15px;cursor:pointer;padding:4px}
+  #sendMsg{font-size:17px;color:#cfe8c6;text-align:center;max-width:560px}
+  .overlay{overflow-y:auto;padding:16px;box-sizing:border-box}
+  .happyrat{width:170px;height:auto;animation:hop 1.4s ease-in-out infinite}
+  @keyframes hop{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .thanks{font-size:38px;font-weight:700;color:#ffd84a;text-align:center}
+  #rotate{display:none;position:fixed;inset:0;background:#000;z-index:20;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:22px;text-align:center;padding:24px}
+  #rotate svg{width:90px;animation:turn 1.8s ease-in-out infinite}
+  @keyframes turn{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+  /* phones held upright: ask to turn sideways (the chamber is wide) */
+  @media (orientation:portrait) and (max-width:820px){ #rotate{display:flex} }
+  /* small screens (phones sideways): smaller text and gaps */
+  @media (max-height:520px){
+    .overlay{gap:10px;justify-content:flex-start}
+    .msg,.thanks{font-size:24px} .overlay .row{font-size:28px} .overlay .coin{width:30px;height:30px}
+    button.big{font-size:22px;padding:8px 28px}
+    .happyrat{width:90px} textarea{height:56px}
+    #coinbox{font-size:26px;top:8px;right:20px} #coinbox .coin{width:26px;height:26px}
+  }
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="wrap"><svg id="stage" viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg"></svg></div>
+<div id="coinbox"><div class="coin"></div><span id="coinN">0</span></div>
+
+<div id="ovStart" class="overlay">
+  <div class="row"><div class="coin"></div></div>
+  <div class="msg">Accumulate coins</div>
+  <input id="pname" placeholder="Your name" autocomplete="off" maxlength="40">
+  <button class="big" id="btnStart" disabled>▶</button>
+</div>
+<div id="ovBreak" class="overlay hidden">
+  <div class="row"><div class="coin"></div><span id="breakN">0</span></div>
+  <button class="big" id="btnNext">▶</button>
+</div>
+<div id="ovEnd" class="overlay hidden">
+  <svg class="happyrat" viewBox="0 0 200 190" aria-hidden="true">
+    <circle cx="52" cy="52" r="34" fill="#7fd36b"/><circle cx="52" cy="52" r="20" fill="#f2a0a0"/>
+    <circle cx="148" cy="52" r="34" fill="#7fd36b"/><circle cx="148" cy="52" r="20" fill="#f2a0a0"/>
+    <ellipse cx="100" cy="102" rx="72" ry="64" fill="#7fd36b"/>
+    <circle cx="74" cy="90" r="10" fill="#111"/><circle cx="77.5" cy="86" r="3.5" fill="#fff"/>
+    <circle cx="126" cy="90" r="10" fill="#111"/><circle cx="129.5" cy="86" r="3.5" fill="#fff"/>
+    <ellipse cx="58" cy="116" rx="11" ry="7" fill="#f2a0a0" opacity=".75"/><ellipse cx="142" cy="116" rx="11" ry="7" fill="#f2a0a0" opacity=".75"/>
+    <g stroke="#2d5a24" stroke-width="2" stroke-linecap="round"><line x1="84" y1="112" x2="40" y2="104"/><line x1="84" y1="117" x2="40" y2="122"/><line x1="116" y1="112" x2="160" y2="104"/><line x1="116" y1="117" x2="160" y2="122"/></g>
+    <ellipse cx="100" cy="110" rx="9" ry="7" fill="#f28c9c"/>
+    <path d="M80 124 Q100 148 120 124 Q100 134 80 124 Z" fill="#5a1f2a" stroke="#111" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="100" cy="168" r="19" fill="#f5b301" stroke="#7a5600" stroke-width="3"/><circle cx="94" cy="162" r="6" fill="#fff3a8" opacity=".8"/>
+    <ellipse cx="76" cy="166" rx="12" ry="9" fill="#7fd36b"/><ellipse cx="124" cy="166" rx="12" ry="9" fill="#7fd36b"/>
+  </svg>
+  <div class="thanks">Thank you for playing!</div>
+  <div class="row"><div class="coin"></div><span id="endN">0</span></div>
+  <div id="sendMsg"></div>
+  <div class="small">What do you think was happening? (optional)</div>
+  <textarea id="answer"></textarea>
+  <button class="big hidden" id="btnSend">Send</button>
+  <button class="big" id="btnDownload">Save my results</button>
+  <div class="small" id="savedMsg"></div>
+</div>
+<div id="exp"></div>
+<div id="rotate">
+  <svg viewBox="0 0 60 100" aria-hidden="true"><rect x="4" y="4" width="52" height="92" rx="9" fill="none" stroke="#ffd84a" stroke-width="5"/><circle cx="30" cy="84" r="4" fill="#ffd84a"/></svg>
+  <div>Please turn your phone sideways</div>
+</div>
+
+<script>
+/* =====================================================================
+   PROSOCIAL TASK GAME  –  v10  (Pagan Lab, Nuria's cohort design)
+   All the numbers you may want to change are in CFG below.
+   Times are in seconds unless the name ends in "Ms".
+   ===================================================================== */
+const CFG = {
+  // --- automatic sending of results to a Google Sheet ----------------------
+  // Paste here the "Web app" address of your Google Apps Script (it ends in /exec).
+  // Leave it empty ('') to switch automatic sending off (players then save a file instead).
+  resultsURL: 'https://script.google.com/macros/s/AKfycbwBVjRu8nbUmwWLEizhgJLDNXUtvjUNZzyxNHgbpfU8KeaYp1-YqRXTfslEUx901pjOYw/exec',
+
+  // --- movement & feel -------------------------------------------------
+  playerSpeed: 330,          // pixels per second (chamber is 1000 px wide)
+  partnerSpeed: 300,
+  partnerReact: [0.4, 0.9],  // partner waits this long (random in range) before reacting to a light
+  itiMs: 800,                // pause between training trials
+  mapping: 'random',         // 'A': left top=SR, left bottom=BR, right top=BR, right bottom=SR ; 'B' = opposite ; 'random'
+  // training stages repeat until criteria are met (no session limit); the experimenter can still skip with Shift+E
+
+  // --- training stages 1 & 2 (forced, all 4 choice ports) ----------------
+  // one continuous session that ends when the player makes this many correct trials IN A ROW
+  // (correct = the first choice port poked is the lit one; one error resets the count)
+  train1: { streak: 10 },
+  train2: { streak: 10 },
+
+  // --- training stage 3 (forced, one side per session) ---------------------
+  train34: { trialsPerSession: 20, perf: 0.80, srToFarMax: 0.30, srToFarMax2ndHalf: 0.15, minSR: 8 },
+
+  // --- free choice (one session per side, no barrier, no partner) ----------
+  task: {
+    freeTrials: 20,     // number of choices per session
+    trialDur: 6,        // fixed trial duration from the choice poke (the rats' "30 s timer")
+  },
+
+  // (v1–v6 also had stage 4, the final check and the social sessions; they were removed in v7.
+  //  The partner/delay code below is kept but no longer used.)
+  delay: { step: 0.25, max: 2.0 },
+  partnerBRprob: 0.5,
+};
+
+/* ---------------------------------------------------------------------
+   Rig layout (front view of the wall). Same as the keynote:
+   left cluster: 2 stacked choice ports + reward port; mirrored on the right
+   --------------------------------------------------------------------- */
+const PORTS = {
+  L_top:{x:150,y:200,side:'L',kind:'choice'}, L_bot:{x:150,y:300,side:'L',kind:'choice'},
+  L_rp:{x:320,y:250,side:'L',kind:'rp'},   // reward ports halfway between the two choice ports
+  R_rp:{x:680,y:250,side:'R',kind:'rp'},
+  R_top:{x:850,y:200,side:'R',kind:'choice'}, R_bot:{x:850,y:300,side:'R',kind:'choice'},
+};
+const FLOOR_Y = 500;
+const other = s => s==='L' ? 'R' : 'L';
+const rand = (a,b) => a + Math.random()*(b-a);
+const now = () => performance.now();
+const shuffle = a => { for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+
+const params = new URLSearchParams(location.search);
+const MAP = CFG.mapping==='random' ? (Math.random()<.5?'A':'B') : CFG.mapping;
+function meaningOf(p){
+  if(!PORTS[p] || PORTS[p].kind!=='choice') return '';
+  const top = p.endsWith('top'), left = p[0]==='L';
+  let br = left ? !top : top;          // mapping A
+  if(MAP==='B') br = !br;
+  return br ? 'BR' : 'SR';
+}
+const portOf = (side,meaning) => [side+'_top',side+'_bot'].find(p=>meaningOf(p)===meaning);
+
+/* ---------------------------------------------------------------------
+   State
+   --------------------------------------------------------------------- */
+const S = { lit:new Set(), coinVisible:new Set(), barrier:false, coins:0, partnerCoins:0, running:false };
+const agents = {
+  player:  {name:'player', x:500, tx:500, goal:null, goalAt:0, home:'R', present:true,  face:1, color:'#7fd36b'},
+  partner: {name:'partner',x:200, tx:200, goal:null, goalAt:0, home:'L', present:false, face:1, color:'#e79ad7', task:null, nextWander:0},
+};
+let T = null;               // current player trial record
+let curStage=null, curSess=null, curBlock=null, sessIndexGlobal=0, trialN=0, blockOver=false;
+const events = [];          // full event log
+const sessionSummaries = [];
+let t0Game = 0;
+
+function log(agent, event, port='', meaning='', value=''){
+  events.push({ participant:PNAME, t:((now()-t0Game)/1000).toFixed(3), stage:curStage?curStage.id:'', session:sessIndexGlobal,
+    session_label:curSess?curSess.label:'', block:curBlock?curBlock.name:'', trial:T?T.n:'',
+    agent, event, port, meaning: meaning || meaningOf(port), value });
+}
+
+/* ---------------------------------------------------------------------
+   Waiting helpers (all can be cancelled at the end of a trial / block)
+   --------------------------------------------------------------------- */
+let listeners=[], sleepers=[];
+function waitPoke(who, ports){ return new Promise(r=>listeners.push({who,ports,resolve:r})); }
+function sleep(ms){ return new Promise(r=>{ const o={resolve:r}; o.id=setTimeout(()=>{ const i=sleepers.indexOf(o); if(i>=0) sleepers.splice(i,1); r(true); }, ms); sleepers.push(o); }); }
+function cancelAll(){ listeners.splice(0).forEach(l=>l.resolve(null)); sleepers.splice(0).forEach(s=>{clearTimeout(s.id); s.resolve(null);}); }
+function clearLights(){ S.lit.clear(); S.coinVisible.clear(); }
+
+/* ---------------------------------------------------------------------
+   Pokes
+   --------------------------------------------------------------------- */
+function poke(who, port){
+  const lit = S.lit.has(port), info = PORTS[port];
+  pulse(port, who);
+  log(who, lit?'poke_lit':'poke_unlit', port);
+  if(T && who==='player'){
+    if(T.awaitChoice && info.kind==='choice' && T.firstChoice==null) T.firstChoice = port;
+    if(port===T.farPort){
+      if(T.watchFar) T.srFarPokes++;
+      if(T.meaning==='BR' && !lit && T.farPending) T.earlyFar++;
+    }
+  }
+  if(info.kind==='rp' && lit){
+    S.lit.delete(port); S.coinVisible.delete(port);
+    if(who==='player'){ S.coins++; } else { S.partnerCoins++; }
+    log(who,'reward',port,'',who==='player'?S.coins:S.partnerCoins);
+    coinFly(port, who); updateCoins();
+  }
+  for(const L of listeners){
+    if((!L.who || L.who===who) && L.ports.includes(port) && lit){
+      listeners.splice(listeners.indexOf(L),1); L.resolve({who,port}); break;
+    }
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Trials
+   --------------------------------------------------------------------- */
+function delayFor(sess){
+  if(sess.delayMode==='train'){ const d=D.delay; D.delay=Math.min(CFG.delay.max, D.delay+CFG.delay.step); return d; }
+  if(sess.delayMode==='check'){ return sess.delayPlan.length ? sess.delayPlan.shift() : 0; }
+  return 0;
+}
+const D = { delay:0 };
+
+// After a choice: the close reward port lights up at once. After a BR choice the far reward
+// port also lights up at once (or after the delay, counted from the BR choice poke).
+async function farFlow(sess, blk, tr, far){
+  const fm = blk.far || sess.far;          // 'self' | 'none' | 'partner' | 'race'
+  if(fm==='none') return;
+  tr.farPending = true;
+  const d = delayFor(sess); tr.delay = d;
+  if(d>0){ const ok = await sleep(d*1000); if(!ok) return; }
+  S.lit.add(far); const tOn = now(); log('sys','far_light_on',far,'',d);
+  tr.farPending = false;
+  if(fm==='partner') return;               // the partner (computer) collects it
+  const r2 = await waitPoke(null,[far]); if(!r2) return;
+  tr.farWinner = r2.who;
+  if(r2.who==='player') tr.farLatency = (now()-tOn)/1000;
+}
+async function rewardFlow(sess, blk, tr){
+  const close = tr.side+'_rp', far = other(tr.side)+'_rp';
+  S.lit.add(close); if(sess.mode==='auto') S.coinVisible.add(close);
+  const jobs = [ waitPoke('player',[close]) ];
+  if(tr.meaning==='BR' && sess.mode==='full') jobs.push(farFlow(sess, blk, tr, far));
+  await Promise.all(jobs);
+}
+
+async function playerTrial(sess, blk, opt){
+  const side = sess.side || PORTS[opt.target].side;
+  const ports = opt.target ? [opt.target] : [side+'_top', side+'_bot'];
+  T = { n:++trialN, type:opt.target?'forced':'free', target:opt.target||'', side,
+        firstChoice:null, awaitChoice:true, farPort:other(side)+'_rp', srFarPokes:0, earlyFar:0,
+        choice:null, meaning:null, farLatency:null, farWinner:null, delay:0, watchFar:false, farPending:false, turn:'player' };
+  ports.forEach(p=>S.lit.add(p));
+  log('sys','trial_start',ports.join('|'), opt.target?meaningOf(opt.target):'free');
+  const r = await waitPoke('player', ports);
+  if(!r){ T.awaitChoice=false; return null; }
+  ports.forEach(p=>S.lit.delete(p));
+  T.awaitChoice=false; T.choice=r.port; T.meaning=meaningOf(r.port);
+  T.correctFirst = opt.target ? (T.firstChoice===opt.target) : null;
+  T.side = PORTS[r.port].side; T.farPort = other(T.side)+'_rp';
+  T.watchFar = (T.meaning==='SR');
+  log('player','choice',r.port,T.meaning, T.correctFirst===null?'':(T.correctFirst?1:0));
+  const tr = T;
+  if(blk.fixed){
+    const timer = sleep(blk.fixed*1000);
+    rewardFlow(sess, blk, tr);
+    const ok = await timer; cancelAll(); clearLights();
+    tr.watchFar=false; curSess.trials.push(tr);
+    return ok ? tr : null;
+  } else {
+    await rewardFlow(sess, blk, tr);
+    if(blockOver){ curSess.trials.push(tr); return null; }
+    await sleep(CFG.itiMs);
+    tr.watchFar=false; curSess.trials.push(tr);
+    return tr;
+  }
+}
+
+async function partnerTrial(sess, blk, opt){
+  const P = agents.partner, ps = P.home;
+  const ports = opt.target ? [opt.target] : [ps+'_top', ps+'_bot'];
+  const pick = opt.target || portOf(ps, Math.random()<CFG.partnerBRprob ? 'BR':'SR');
+  T = { n:++trialN, type:opt.target?'forced':'free', turn:'partner', side:ps, farPort:'', srFarPokes:0, earlyFar:0, awaitChoice:false };
+  ports.forEach(p=>S.lit.add(p));
+  log('sys','partner_trial_start',ports.join('|'), opt.target?meaningOf(opt.target):'free');
+  P.task = pick;
+  const r = await waitPoke('partner',[pick]); P.task=null;
+  if(!r) return null;
+  ports.forEach(p=>S.lit.delete(p));
+  const meaning = meaningOf(pick); T.choice=pick; T.meaning=meaning;
+  log('partner','choice',pick,meaning);
+  const timer = sleep(blk.fixed*1000);
+  S.lit.add(ps+'_rp');
+  if(meaning==='BR'){ const f=other(ps)+'_rp'; S.lit.add(f); log('sys','far_light_on',f,'','for player'); }
+  const ok = await timer; cancelAll(); clearLights();
+  curSess.trials.push(T);
+  return ok;
+}
+
+/* ---------------------------------------------------------------------
+   Blocks & sessions
+   --------------------------------------------------------------------- */
+function balancedTargets(n, pool){
+  let out=[]; while(out.length<n) out = out.concat(shuffle(pool.slice()));
+  return out.slice(0,n);
+}
+function placeAgent(a){
+  if(!S.barrier) return;
+  const [lo,hi] = range(a);
+  if(a.x<lo || a.x>hi){ a.x = a.tx = (lo+hi)/2; a.goal=null; }
+}
+function setBarrier(on){ S.barrier=on; placeAgent(agents.player); placeAgent(agents.partner); log('sys', on?'barrier_on':'barrier_off'); }
+function setPartner(on){
+  const P=agents.partner;
+  if(on && !P.present){ P.present=true; P.x=P.tx=(P.home==='L'?200:800); P.goal=null; P.nextWander=now()+1000; }
+  if(!on){ P.present=false; P.goal=null; P.task=null; }
+  log('sys', on?'partner_in':'partner_out');
+}
+
+async function runBlock(sess, blk){
+  curBlock = blk; blockOver=false;
+  if(blk.barrier!==undefined) setBarrier(blk.barrier);
+  if(blk.partner!==undefined) setPartner(blk.partner);
+  log('sys','block_start','','', blk.kind);
+  let timer=null;
+  if(blk.dur){ timer=setTimeout(()=>{ blockOver=true; cancelAll(); }, blk.dur*1000); }
+  try{
+    if(blk.kind==='wait'){
+      await new Promise(r=>{ const iv=setInterval(()=>{ if(blockOver){clearInterval(iv); r();} },100); });
+    } else if(blk.kind==='forced'){
+      for(const tg of blk.targets){ if(blockOver) break; await playerTrial(sess, blk, {target:tg}); if(blk.stopWhen && blk.stopWhen(sess)) break; }
+    } else if(blk.kind==='free'){
+      let n=0;
+      while(!blockOver && (!blk.nTrials || n<blk.nTrials)){ const tr=await playerTrial(sess, blk, {}); if(tr) n++; }
+    } else if(blk.kind==='altforced'){
+      for(let i=0;i<blk.targets.length && !blockOver;i++){
+        const tg=blk.targets[i];
+        if(PORTS[tg].side===agents.partner.home) await partnerTrial(sess,blk,{target:tg});
+        else await playerTrial(sess,blk,{target:tg});
+      }
+    } else if(blk.kind==='altfree'){
+      let turn = blk.firstTurn;
+      while(!blockOver){
+        if(turn==='player') await playerTrial(sess,blk,{}); else await partnerTrial(sess,blk,{});
+        turn = turn==='player' ? 'partner' : 'player';
+      }
+    }
+  } finally {
+    if(timer) clearTimeout(timer);
+    cancelAll(); clearLights(); T=null;
+    log('sys','block_end');
+  }
+}
+
+async function runSession(sess){
+  curSess = sess; sess.trials=[]; sessIndexGlobal++;
+  agents.player.home = sess.side || 'R';
+  agents.partner.home = other(agents.player.home);
+  setPartner(false); S.barrier=false;
+  agents.player.x = agents.player.tx = sess.side ? (sess.side==='L'?250:750) : 500; agents.player.goal=null;
+  sess.delayAtStart = D.delay;
+  log('sys','session_start','','', sess.label);
+  for(const blk of sess.blocks){ await runBlock(sess, blk); if(skipStage) break; }
+  log('sys','session_end','','', sess.label);
+  setPartner(false); S.barrier=false;
+}
+
+/* ---------------------------------------------------------------------
+   Criteria (same logic as the keynote, scaled for humans in CFG)
+   --------------------------------------------------------------------- */
+function portPerf(trials, port){
+  const t = trials.filter(x=>x.type==='forced' && x.target===port && x.correctFirst!==undefined && x.correctFirst!==null);
+  return { n:t.length, perf: t.length ? t.filter(x=>x.correctFirst).length/t.length : 0 };
+}
+// number of correct forced trials in a row at the end of the session
+function streak(sess){
+  let n=0; for(let i=sess.trials.length-1;i>=0;i--){ if(sess.trials[i].correctFirst) n++; else break; } return n;
+}
+function checkStreak(sess, need){
+  const st = streak(sess), tr = sess.trials.filter(x=>x.type==='forced');
+  return { ok: st>=need, res:{ streak:st, needed:need, trials:tr.length, correct:tr.filter(x=>x.correctFirst).length } };
+}
+function checkT34(sess){
+  const c = CFG.train34, tr = sess.trials.filter(x=>x.type==='forced');
+  const side = sess.side, res={}; let ok = true;
+  for(const p of [side+'_top',side+'_bot']){ const pp=portPerf(tr,p); res[p]=`${(pp.perf*100).toFixed(0)}%`; if(pp.perf<c.perf) ok=false; }
+  const lat = tr.filter(x=>x.meaning==='BR' && x.farLatency!=null).map(x=>x.farLatency);
+  const meanLat = lat.length ? lat.reduce((a,b)=>a+b,0)/lat.length : Infinity;
+  res.meanFarLatency = meanLat.toFixed(2)+' s';   // recorded only, not a criterion
+  const sr = tr.filter(x=>x.meaning==='SR');
+  const srFar = sr.length ? sr.filter(x=>x.srFarPokes>0).length/sr.length : 1;
+  const half = sr.slice(Math.floor(sr.length/2));
+  const srFar2 = half.length ? half.filter(x=>x.srFarPokes>0).length/half.length : 1;
+  res.SR_to_far = (srFar*100).toFixed(0)+'%'; res.SR_to_far_2ndHalf=(srFar2*100).toFixed(0)+'%'; res.nSR = sr.length;
+  if(srFar >= c.srToFarMax || srFar2 >= c.srToFarMax2ndHalf || sr.length < c.minSR) ok=false;
+  return {ok,res};
+}
+function freeSummary(sess){
+  const f = sess.trials.filter(x=>x.type==='free' && x.turn==='player' && x.meaning);
+  const br = f.filter(x=>x.meaning==='BR').length;
+  return { nFree:f.length, BR:br, SR:f.length-br, pBR: f.length? (br/f.length).toFixed(2):'NA' };
+}
+
+/* ---------------------------------------------------------------------
+   Stage plan (Nuria's cohort)
+   --------------------------------------------------------------------- */
+const sideA = Math.random()<.5 ? 'L':'R', sideB = other(sideA);
+const altSide = k => k%2===0 ? sideA : sideB;
+const all4 = ['L_top','L_bot','R_top','R_bot'];
+const TK = CFG.task;
+
+function sideForced(side, n){ return balancedTargets(n, [portOf(side,'SR'), portOf(side,'BR')]); }
+
+const STAGES = [
+  { id:'T1', label:'Training 1 – follow the light, coin delivered automatically',
+    make:k=>({ label:`T1 s${k+1}`, mode:'auto', far:'none', blocks:[{name:'forced',kind:'forced',targets:balancedTargets(4000, all4), stopWhen:s=>streak(s)>=CFG.train1.streak}] }),
+    check:s=>checkStreak(s, CFG.train1.streak), untilPass:true },
+  { id:'T2', label:'Training 2 – follow the light, poke reward port',
+    make:k=>({ label:`T2 s${k+1}`, mode:'rp', far:'none', blocks:[{name:'forced',kind:'forced',targets:balancedTargets(4000, all4), stopWhen:s=>streak(s)>=CFG.train2.streak}] }),
+    check:s=>checkStreak(s, CFG.train2.streak), untilPass:true },
+  { id:'T3', label:'Training 3 – BR gives a second coin at the far reward port (one side per session)',
+    make:k=>({ label:`T3 s${k+1}`, side:altSide(k), mode:'full', far:'self', blocks:[{name:'forced',kind:'forced',targets:sideForced(altSide(k), CFG.train34.trialsPerSession)}] }),
+    check:s=>checkT34(s), untilPass:true, bothSides:true },
+  { id:'FREE', label:'Free choice – one session per side, no barrier, BR gives the far coin', n:2,
+    make:k=>{ const side=altSide(k); return { label:`Free choice side ${side}`, side, mode:'full', far:'self', blocks:[
+        {name:'free',kind:'free',fixed:TK.trialDur,nTrials:TK.freeTrials, barrier:false, partner:false} ]}; } },
+];
+
+let skipStage=false;
+async function runGame(){
+  t0Game = now(); S.running=true;
+  log('sys','game_start','','', `mapping=${MAP}; first side=${sideA}`);
+  const startIdx = Math.max(0, STAGES.findIndex(s=>s.id===(params.get('stage')||'T1')));
+  let first = true;
+  for(const st of STAGES.slice(startIdx)){
+    curStage = st; skipStage=false;
+    const hist=[]; const lastOk={L:false,R:false}; let passed=false;
+    const nMax = st.untilPass ? Infinity : st.n;
+    for(let k=0;k<nMax;k++){
+      if(!first) await breakScreen(); first=false;
+      const sess = st.make(k);
+      const c0 = S.coins, tS = now();
+      await runSession(sess);
+      hist.push(sess);
+      const summ = { participant:PNAME, stage:st.id, session:sessIndexGlobal, label:sess.label, trials:sess.trials.length,
+                     coins:S.coins-c0, duration_s:((now()-tS)/1000).toFixed(1), ...freeSummary(sess) };
+      if(st.check){
+        const r = st.check(sess, hist); summ.criteria = r.ok?'met':'not met'; summ.details=JSON.stringify(r.res);
+        log('sys','criteria',' ','', `${r.ok?'met':'not met'} ${JSON.stringify(r.res)}`);
+        if(st.bothSides){ lastOk[sess.side]=r.ok; if(lastOk.L && lastOk.R) passed=true; }
+        else if(r.ok) passed=true;
+      }
+      sessionSummaries.push(summ); refreshExp();
+      if(skipStage) { log('sys','stage_skipped_by_experimenter'); break; }
+      if(st.untilPass && passed) break;
+    }
+    if(st.untilPass && !passed && !skipStage) log('sys','stage_ended_without_criteria','','', st.id);
+  }
+  endScreen();
+}
+
+/* ---------------------------------------------------------------------
+   Drawing
+   --------------------------------------------------------------------- */
+const svg = document.getElementById('stage');
+const NS='http://www.w3.org/2000/svg';
+const el = (tag, attrs={}, parent=svg) => { const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); parent.appendChild(e); return e; };
+
+el('defs').innerHTML = `
+  <radialGradient id="gLit" cx="50%" cy="45%" r="60%"><stop offset="0%" stop-color="#fffbe0"/><stop offset="55%" stop-color="#ffd84a"/><stop offset="100%" stop-color="#d9a400"/></radialGradient>
+  <radialGradient id="gCoin" cx="35%" cy="35%" r="70%"><stop offset="0%" stop-color="#fff3a8"/><stop offset="55%" stop-color="#f5b301"/><stop offset="100%" stop-color="#9a6d00"/></radialGradient>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`;
+el('rect',{x:20,y:30,width:960,height:570,rx:10,fill:'#26262b',stroke:'#3a3a40','stroke-width':3});      // chamber
+el('rect',{x:20,y:30,width:960,height:380,rx:10,fill:'#3b3b42'});                                       // wall
+el('rect',{x:20,y:410,width:960,height:190,fill:'#2b2b30'});                                            // floor
+const floorHit = el('rect',{x:20,y:30,width:960,height:570,fill:'transparent'});
+const barrierEl = el('g',{});
+el('rect',{x:494,y:30,width:12,height:570,fill:'#9aa0a6',opacity:.85},barrierEl);
+
+const holeEls = {};
+for(const p in PORTS){
+  const P = PORTS[p], g = el('g',{style:'cursor:pointer'});
+  const glow = el('circle',{cx:P.x,cy:P.y,r:30,fill:'#ffd84a',opacity:0,filter:'url(#glow)'},g);
+  const hole = el('circle',{cx:P.x,cy:P.y,r:27,fill:'#050506',stroke:'#1a1a1d','stroke-width':4},g);
+  const coin = el('circle',{cx:P.x,cy:P.y,r:14,fill:'url(#gCoin)',stroke:'#7a5600','stroke-width':2,opacity:0},g);
+  const ring = el('circle',{cx:P.x,cy:P.y,r:27,fill:'none',stroke:'#fff','stroke-width':3,opacity:0},g);
+  holeEls[p]={glow,hole,coin,ring};
+  g.addEventListener('pointerdown', e=>{ e.stopPropagation(); clickPort(p); });
+}
+function makeRat(color){
+  const g = el('g',{});
+  const inner = el('g',{},g);
+  el('path',{d:'M-46,6 C-80,10 -95,-6 -110,4',stroke:color,'stroke-width':4,fill:'none','stroke-linecap':'round',opacity:.8},inner);
+  el('ellipse',{cx:0,cy:0,rx:48,ry:24,fill:color},inner);
+  el('ellipse',{cx:46,cy:-6,rx:22,ry:16,fill:color},inner);
+  el('circle',{cx:38,cy:-22,r:9,fill:color,stroke:'#00000033'},inner);
+  el('circle',{cx:56,cy:-10,r:3,fill:'#111'},inner);
+  el('circle',{cx:68,cy:-4,r:3.5,fill:'#f2a0a0'},inner);
+  return {g,inner};
+}
+const ratPartner = makeRat(agents.partner.color);
+const ratPlayer  = makeRat(agents.player.color);
+const fx = el('g',{});
+
+function render(){
+  barrierEl.style.display = S.barrier ? '' : 'none';
+  for(const p in PORTS){
+    const h=holeEls[p], on=S.lit.has(p);
+    h.hole.setAttribute('fill', on ? 'url(#gLit)' : '#050506');
+    h.glow.setAttribute('opacity', on ? .55 : 0);
+    h.coin.setAttribute('opacity', S.coinVisible.has(p) ? 1 : 0);
+  }
+  for(const [a,r] of [[agents.player,ratPlayer],[agents.partner,ratPartner]]){
+    r.g.style.display = a.present ? '' : 'none';
+    const bob = a.pokeUntil && now()<a.pokeUntil ? -40 : 0;
+    r.g.setAttribute('transform',`translate(${a.x},${FLOOR_Y+bob})`);
+    r.inner.setAttribute('transform',`scale(${a.face},1)`);
+  }
+}
+function pulse(port){
+  const r=holeEls[port].ring; r.setAttribute('opacity',1);
+  setTimeout(()=>r.setAttribute('opacity',0),180);
+}
+function coinFly(port, who){
+  const P=PORTS[port];
+  if(who==='player'){ coinCelebrate(P); }
+  const c = el('circle',{cx:P.x,cy:P.y,r:who==='player'?22:14,fill:'url(#gCoin)',stroke:'#7a5600','stroke-width':2},fx);
+  const tx = who==='player' ? 955 : agents.partner.x, ty = who==='player' ? 8 : FLOOR_Y-70;
+  const t0=now(), dur=who==='player'?750:700;
+  (function anim(){ const k=Math.min(1,(now()-t0)/dur);
+    c.setAttribute('cx', P.x+(tx-P.x)*k); c.setAttribute('cy', P.y+(ty-P.y)*k - Math.sin(k*Math.PI)*40);
+    if(who!=='player') c.setAttribute('opacity', 1-k*0.8);
+    if(k<1) requestAnimationFrame(anim); else c.remove(); })();
+}
+// Clear reward feedback: a golden burst at the hole, a big "+1" rising from it, and the counter pops.
+function coinCelebrate(P){
+  const burst = el('circle',{cx:P.x,cy:P.y,r:28,fill:'none',stroke:'#ffd84a','stroke-width':8},fx);
+  const plus = el('text',{x:P.x,y:P.y-40,'text-anchor':'middle','font-size':54,'font-weight':800,fill:'#ffd84a',stroke:'#5a3f00','stroke-width':2,'font-family':'system-ui,sans-serif'},fx);
+  plus.textContent='+1';
+  const t0=now(), dur=900;
+  (function anim(){ const k=Math.min(1,(now()-t0)/dur);
+    burst.setAttribute('r', 28+k*70); burst.setAttribute('opacity', 1-k); burst.setAttribute('stroke-width', 8*(1-k)+1);
+    plus.setAttribute('y', P.y-40-k*60); plus.setAttribute('opacity', k<.6?1:1-(k-.6)/.4);
+    if(k<1) requestAnimationFrame(anim); else { burst.remove(); plus.remove(); } })();
+  const box=document.getElementById('coinbox');
+  box.classList.remove('bump'); void box.offsetWidth; setTimeout(()=>box.classList.add('bump'), 650);
+}
+function updateCoins(){ setTimeout(()=>{ document.getElementById('coinN').textContent=S.coins; }, 650); }
+
+/* ---------------------------------------------------------------------
+   Movement + partner behaviour
+   --------------------------------------------------------------------- */
+function range(a){ if(!S.barrier) return [80,920]; return a.home==='L' ? [80,470] : [530,920]; }
+function stepAgent(a, dt, speed){
+  if(!a.present) return;
+  if(a.pokeUntil && now()<a.pokeUntil) return;
+  if(a.goal && now()<a.goalAt) return;
+  const [lo,hi]=range(a);
+  let tx = a.goal ? PORTS[a.goal].x : a.tx;
+  tx = Math.max(lo, Math.min(hi, tx));
+  const d = tx - a.x, m = speed*dt;
+  if(Math.abs(d) <= m){
+    a.x = tx;
+    if(a.goal){ const g=a.goal; a.goal=null;
+      if(Math.abs(PORTS[g].x - a.x) < 2){ a.pokeUntil = now()+220; poke(a.name, g); }
+      a.tx = a.x; }
+  } else { a.x += Math.sign(d)*m; a.face = Math.sign(d); }
+}
+function partnerThink(){
+  const P = agents.partner; if(!P.present || P.goal) return;
+  const t=now();
+  const want = (P.task && S.lit.has(P.task)) ? P.task : (S.lit.has(P.home+'_rp') && reachable(P, P.home+'_rp') ? P.home+'_rp' : null);
+  if(want){ P.goal=want; P.goalAt = t + rand(...CFG.partnerReact)*1000; return; }
+  if(t > P.nextWander){ const [lo,hi]=range(P); P.tx = rand(lo,hi); P.nextWander = t + rand(1500,4000); }
+}
+function reachable(a,port){ const [lo,hi]=range(a); const x=PORTS[port].x; return x>=lo && x<=hi; }
+
+let lastT = now();
+function loop(){
+  const t=now(), dt=Math.min(.05,(t-lastT)/1000); lastT=t;
+  if(S.running){ partnerThink(); stepAgent(agents.player,dt,CFG.playerSpeed); stepAgent(agents.partner,dt,CFG.partnerSpeed); }
+  render(); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+/* ---------------------------------------------------------------------
+   Input
+   --------------------------------------------------------------------- */
+function clickPort(p){ if(!S.running) return; const a=agents.player; a.goal=p; a.goalAt=0; }
+floorHit.addEventListener('pointerdown', e=>{
+  if(!S.running) return;
+  const pt = svg.createSVGPoint(); pt.x=e.clientX; pt.y=e.clientY;
+  const loc = pt.matrixTransform(svg.getScreenCTM().inverse());
+  const a=agents.player; a.goal=null; a.tx=loc.x;
+});
+
+/* ---------------------------------------------------------------------
+   Screens
+   --------------------------------------------------------------------- */
+const $ = id => document.getElementById(id);
+let breakTotal = 0;
+function breakScreen(){
+  const tB = now();
+  return new Promise(res=>{
+    S.running=false; $('breakN').textContent=S.coins; $('ovBreak').classList.remove('hidden');
+    $('btnNext').onclick=()=>{ $('ovBreak').classList.add('hidden'); breakTotal += now()-tB; S.running=true; res(); };
+  });
+}
+function endScreen(){
+  S.running=false; curStage=null; curSess=null; curBlock=null;
+  const tot=(now()-t0Game)/1000, freeRows=sessionSummaries.filter(r=>r.stage==='FREE');
+  const freeCoins=freeRows.reduce((a,r)=>a+r.coins,0);
+  sessionSummaries.push({ participant:PNAME, stage:'TOTAL', label:'whole game', coins:S.coins, free_choice_coins:freeCoins,
+    free_choice_coins_max: CFG.task.freeTrials*2*freeRows.length, duration_s:tot.toFixed(1), play_time_s:(tot-breakTotal/1000).toFixed(1),
+    mapping:MAP, first_side:sideA, finished:new Date().toLocaleString() });
+  log('sys','game_end','','', `coins=${S.coins}; free_choice_coins=${freeCoins}; total_time_s=${tot.toFixed(1)}`);
+  try{ localStorage.setItem('coins_last_'+PNAME, JSON.stringify({events, sessionSummaries})); }catch(e){}
+  $('endN').textContent=S.coins; $('ovEnd').classList.remove('hidden'); refreshExp();
+  if(CFG.resultsURL){
+    $('btnSend').classList.remove('hidden');
+    $('btnDownload').className='linkbtn'; $('btnDownload').textContent='Save a copy of my results';
+    sendResults();
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Automatic sending to Google Sheets (only if CFG.resultsURL is set)
+   --------------------------------------------------------------------- */
+const GAME_ID = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,7);
+let resultsSent = false, sending = null;
+async function postJSON(obj){
+  // "no-cors" + text/plain is the way a page can post to Google Apps Script;
+  // the reply cannot be read, so "sent" means it left the device without a network error.
+  await fetch(CFG.resultsURL, { method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(obj) });
+}
+function sendResults(){
+  if(sending) return sending;
+  sending = (async()=>{
+    $('sendMsg').textContent = 'Sending your results…';
+    const tot = sessionSummaries.find(r=>r.stage==='TOTAL') || {};
+    const free = sessionSummaries.filter(r=>r.stage==='FREE');
+    const nF = free.reduce((a,r)=>a+(r.nFree||0),0), nBR = free.reduce((a,r)=>a+(r.BR||0),0);
+    const player = { game_id:GAME_ID, participant:PNAME, finished:tot.finished, total_coins:tot.coins,
+      free_choice_coins:tot.free_choice_coins, free_choice_coins_max:tot.free_choice_coins_max,
+      free_choice_pBR: nF ? +(nBR/nF).toFixed(2) : '', duration_s:tot.duration_s, play_time_s:tot.play_time_s,
+      mapping:MAP, first_side:sideA, device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone/tablet' : 'computer',
+      game_version:'v10' };
+    const payload = { type:'results', player,
+      sessions: sessionSummaries.map(r=>({game_id:GAME_ID, ...r})),
+      events: events.map(r=>({game_id:GAME_ID, ...r})) };
+    for(let attempt=0; attempt<3; attempt++){
+      try{ await postJSON(payload); resultsSent=true; $('sendMsg').textContent='✓ Your results have been sent. Thank you!'; return true; }
+      catch(e){ await new Promise(r=>setTimeout(r,2000)); }
+    }
+    sending = null;
+    $('sendMsg').textContent='Your results could not be sent (no internet?). Please press "Save a copy of my results" and send the file to the researcher.';
+    return false;
+  })();
+  return sending;
+}
+$('btnSend').onclick = async ()=>{
+  const ans = $('answer').value.trim();
+  if(ans && !answerLogged){ log('participant','answer','','',ans); answerLogged=true; }
+  $('btnSend').disabled = true;
+  const ok = await sendResults();
+  if(!ok){ $('btnSend').disabled=false; return; }
+  if(ans){
+    try{ await postJSON({type:'answer', game_id:GAME_ID, answer:ans}); $('sendMsg').textContent='✓ Your results and your answer have been sent. Thank you!'; }
+    catch(e){ $('sendMsg').textContent='Your answer could not be sent. Please press "Save a copy of my results".'; $('btnSend').disabled=false; }
+  } else { $('sendMsg').textContent='✓ Your results have been sent. Thank you!'; }
+};
+let PNAME='';
+$('pname').addEventListener('input',()=>{ $('btnStart').disabled = !$('pname').value.trim(); });
+$('pname').addEventListener('keydown',e=>{ if(e.key==='Enter' && $('pname').value.trim()) $('btnStart').click(); });
+$('btnStart').onclick=()=>{ PNAME=$('pname').value.trim(); if(!PNAME) return; $('ovStart').classList.add('hidden'); runGame(); };
+setTimeout(()=>{ try{ $('pname').focus(); }catch(e){} }, 50);
+$('btnDownload').onclick=()=>downloadCSV();
+
+function toCSV(rows){
+  if(!rows.length) return '';
+  const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))];
+  const q=v=>{ v=(v===undefined||v===null)?'':String(v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v; };
+  return cols.join(',')+'\n'+rows.map(r=>cols.map(c=>q(r[c])).join(',')).join('\n');
+}
+// When hosted on claude.ai the page must use the "downloads" capability;
+// when the file is opened locally a normal browser download is used.
+let hostDownloads = null;
+if(window.claude && window.claude.use){ window.claude.use('downloads').then(d=>{ hostDownloads=d; }).catch(()=>{}); }
+let answerLogged = false;
+async function downloadCSV(){
+  const ans=$('answer').value.trim();
+  if(ans && !answerLogged){ log('participant','answer','','',ans); answerLogged=true; }
+  // ONE file per person: first the summary rows (one per session + a TOTAL row), then every event.
+  // Filter by the column "row_type" (summary / event) when analysing.
+  const d=new Date(), pad=n=>String(n).padStart(2,'0');
+  const stamp=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}`;
+  const safe=(PNAME||'player').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9_-]+/g,'_').replace(/^_+|_+$/g,'')||'player';
+  const rows=[...sessionSummaries.map(r=>({row_type:'summary',...r})), ...events.map(r=>({row_type:'event',...r}))];
+  const files=[[`coins_${safe}_${stamp}.csv`, toCSV(rows)]];
+  $("savedMsg").textContent = `File: ${files[0][0]}`;
+  if(hostDownloads){
+    for(const [filename,data] of files){ try{ await hostDownloads.save({filename, data}); }catch(e){ console.warn('download declined', e); } }
+    return;
+  }
+  for(const [name,text] of files){
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type:'text/csv'})); a.download=name;
+    document.body.appendChild(a); a.click(); a.remove();
+    await new Promise(r=>setTimeout(r,400));
+  }
+}
+
+/* ---------------------------------------------------------------------
+   Experimenter panel: open with ?exp=1 in the address, or Shift+E
+   --------------------------------------------------------------------- */
+const expEl=$('exp');
+function refreshExp(){
+  if(expEl.style.display!=='block') return;
+  const last = sessionSummaries.slice(-4).map(s=>`${s.label}: ${s.criteria||''} ${s.nFree?('pBR='+s.pBR+' ('+s.nFree+')'):''}`).join('\n');
+  expEl.innerHTML = `<b>EXPERIMENTER</b>  mapping ${MAP} · first side ${sideA}
+stage: ${curStage?curStage.label:'-'}
+session: ${curSess?curSess.label:'-'} · block: ${curBlock?curBlock.name:'-'}
+coins ${S.coins} · partner ${S.partnerCoins} · delay ${D.delay.toFixed(2)} s
+${last}
+<button id="xSkipB">skip block</button><button id="xSkipS">skip stage</button><button id="xDl">download data</button>`;
+  $('xSkipB').onclick=()=>{ blockOver=true; cancelAll(); };
+  $('xSkipS').onclick=()=>{ skipStage=true; blockOver=true; cancelAll(); };
+  $('xDl').onclick=()=>downloadCSV();
+}
+function toggleExp(){ expEl.style.display = expEl.style.display==='block'?'none':'block'; refreshExp(); }
+if(params.get('exp')==='1') toggleExp();
+document.addEventListener('keydown',e=>{ if(e.shiftKey && (e.key==='E'||e.key==='e')) toggleExp(); });
+setInterval(refreshExp, 500);
+
+// hooks for automated testing
+window.__game = { S, agents, PORTS, CFG, events, sessionSummaries, meaningOf, portOf, clickPort, STAGES, get T(){return T;}, get stage(){return curStage&&curStage.id;}, get sess(){return curSess;}, D };
+</script>
+</body>
+</html>
