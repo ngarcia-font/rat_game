@@ -97,7 +97,7 @@
 
 <script>
 /* =====================================================================
-   PROSOCIAL TASK GAME  –  v11  (Pagan Lab, Nuria's cohort design)
+   PROSOCIAL TASK GAME  –  v12  (Pagan Lab, Nuria's cohort design)
    All the numbers you may want to change are in CFG below.
    Times are in seconds unless the name ends in "Ms".
    ===================================================================== */
@@ -126,7 +126,8 @@ const CFG = {
 
   // --- free choice (one session per side, no barrier, no partner) ----------
   task: {
-    freeTrials: 20,     // number of choices per session
+    freeTrials: 10,     // number of choices per free-choice block
+    freeBlocks: 4,      // blocks alternate sides (first side random): e.g. L, R, L, R
     trialDur: 6,        // fixed trial duration from the choice poke (the rats' "30 s timer")
   },
 
@@ -429,8 +430,8 @@ const STAGES = [
   { id:'T3', label:'Training 3 – BR gives a second coin at the far reward port (one side per session)',
     make:k=>({ label:`T3 s${k+1}`, side:altSide(k), mode:'full', far:'self', blocks:[{name:'forced',kind:'forced',targets:sideForced(altSide(k), CFG.train34.trialsPerSession)}] }),
     check:s=>checkT34(s), untilPass:true, bothSides:true },
-  { id:'FREE', label:'Free choice – one session per side, no barrier, BR gives the far coin', n:2,
-    make:k=>{ const side=altSide(k); return { label:`Free choice side ${side}`, side, mode:'full', far:'self', blocks:[
+  { id:'FREE', label:'Free choice – blocks alternating sides, no barrier, BR gives the far coin', n:CFG.task.freeBlocks,
+    make:k=>{ const side=altSide(k); return { label:`Free choice block ${k+1} side ${side}`, side, mode:'full', far:'self', blocks:[
         {name:'free',kind:'free',fixed:TK.trialDur,nTrials:TK.freeTrials, barrier:false, partner:false} ]}; } },
 ];
 
@@ -652,7 +653,7 @@ function sendResults(){
       free_choice_coins:tot.free_choice_coins, free_choice_coins_max:tot.free_choice_coins_max,
       free_choice_pBR: nF ? +(nBR/nF).toFixed(2) : '', duration_s:tot.duration_s, play_time_s:tot.play_time_s,
       mapping:MAP, first_side:sideA, device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone/tablet' : 'computer',
-      game_version:'v11' };
+      game_version:'v12' };
     const payload = { type:'results', player,
       sessions: sessionSummaries.map(r=>({game_id:GAME_ID, ...r})),
       events: events.map(r=>({game_id:GAME_ID, ...r})) };
